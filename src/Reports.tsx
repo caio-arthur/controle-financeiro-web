@@ -1,6 +1,8 @@
+import { Subtitle } from "./Heading";
+import { ArrowDown, ArrowUp, PiggyBank, PieChart } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { ArrowDownRight, ArrowUpRight, Wallet } from "lucide-react";
+
 import {
   kinds,
   min,
@@ -119,56 +121,88 @@ export default function Reports({
   return (
     <>
       {compare && (
-        <div className="tabs">
-          <button
-            aria-pressed={history}
-            onClick={() => update("modo", "historico")}
-          >
-            Histórico
-          </button>
-          <button
-            aria-pressed={!history}
-            onClick={() => update("modo", "metas")}
-          >
-            Realizado × metas
-          </button>
+        <div className="switches">
+          <div className="tabs mode">
+            <button
+              aria-pressed={history}
+              onClick={() => update("modo", "historico")}
+            >
+              Histórico
+            </button>
+            <button
+              aria-pressed={!history}
+              onClick={() => update("modo", "metas")}
+            >
+              Realizado × metas
+            </button>
+          </div>
+          <div className="tabs scale">
+            <button
+              aria-pressed={!media}
+              onClick={() => update("media", "nao")}
+            >
+              Totais
+            </button>
+            <button aria-pressed={media} onClick={() => update("media", "sim")}>
+              Médias mensais
+            </button>
+          </div>
         </div>
       )}
-      <div className="line controls">
-        <div>
-          {current && (
-            <p>
-              {history ? "Atual" : "Período efetivo"}: {span(current)}
-              {history && (
-                <small>
-                  Referência:{" "}
-                  {r.base ? span(r.base.periodo) : "Base indisponível"}
-                </small>
-              )}
-            </p>
-          )}
-        </div>
-        <select
-          aria-label="Selecionar período"
-          value={period}
-          onChange={(e) => update("periodo", e.target.value)}
-        >
-          {Object.entries(options)
-            .filter(([k]) => !history || k !== "historico")
-            .map(([k, name]) => (
-              <option key={k} value={k}>
-                {history && k === "ultimoMes"
-                  ? "Último mês × mês anterior"
-                  : name}
+      <Subtitle>
+        {current && (
+          <span>
+            {compare ? (
+              history ? (
+                "Atual: "
+              ) : (
+                ""
+              )
+            ) : (
+              <span className="full">Período efetivo: </span>
+            )}
+            {compare ? (
+              span(current)
+            ) : (
+              <>
+                <span className="full">{span(current)}</span>
+                <span className="short">
+                  {current.inicio.split("-").reverse().join("/")} –{" "}
+                  {current.fim.split("-").reverse().join("/")}
+                </span>
+              </>
+            )}
+            {history && (
+              <small>
+                Referência:{" "}
+                {r.base ? span(r.base.periodo) : "Base indisponível"}
+              </small>
+            )}
+          </span>
+        )}
+        <div className="controls">
+          <select
+            aria-label="Selecionar período"
+            value={period}
+            onChange={(e) => update("periodo", e.target.value)}
+          >
+            {Object.entries(options)
+              .filter(([k]) => !history || k !== "historico")
+              .map(([k, name]) => (
+                <option key={k} value={k}>
+                  {history && k === "ultimoMes"
+                    ? "Último mês × mês anterior"
+                    : name}
+                </option>
+              ))}
+            {history && (
+              <option value="ultimoAno">
+                Último mês × mesmo mês do ano anterior
               </option>
-            ))}
-          {history && (
-            <option value="ultimoAno">
-              Último mês × mesmo mês do ano anterior
-            </option>
-          )}
-        </select>
-      </div>
+            )}
+          </select>
+        </div>
+      </Subtitle>
       {manual && (
         <section className="filters panel">
           {fields.map((k) => (
@@ -196,33 +230,35 @@ export default function Reports({
         <p>Carregando…</p>
       ) : (
         <>
-          {r.planejado?.parcial && (
+          {compare && r.planejado?.parcial && (
             <p className="note">Orçamento parcial · há categorias sem meta.</p>
           )}
           {compare ? (
             <>
-              <div className="tabs">
-                <button
-                  aria-pressed={!media}
-                  onClick={() => update("media", "nao")}
-                >
-                  Totais
-                </button>
-                <button
-                  aria-pressed={media}
-                  onClick={() => update("media", "sim")}
-                >
-                  Médias mensais
-                </button>
-              </div>
               {!history && (
                 <p>
                   Planejado = meta mensal × {media ? 1 : current.meses} mês(es).
                   Cada média usa a duração do próprio intervalo.
                 </p>
               )}
-              <section className="panel">
-                <h2>Indicadores</h2>
+              <div className="stats compareStats">
+                {keys.map((k) => (
+                  <article className="panel" key={k}>
+                    <b>{labels[k]}</b>
+                    <strong>{money(indicators[k].atual)}</strong>
+                    {deviation(indicators[k], !history && k === "despesas")}
+                  </article>
+                ))}
+                <article className="panel">
+                  <b>Taxa de economia</b>
+                  <strong>
+                    {pct(r.resumo.total.taxaEconomia)}
+                  </strong>Referência:{" "}
+                  {pct((r.base?.total ?? r.planejado)?.taxaEconomia)}
+                </article>
+              </div>
+              <details className="panel summaryIndicators">
+                <summary>Indicadores por período</summary>
                 {keys.map((k) => (
                   <div key={k} className="row comparison">
                     <b>{labels[k]}</b>
@@ -262,10 +298,16 @@ export default function Reports({
                           .replace(".", ",") + " p.p."}
                   </strong>
                 </div>
-              </section>
+              </details>
               {kinds.map((k) => (
-                <section className="panel" key={k}>
-                  <h2>{k}</h2>
+                <section className="panel byType" key={k}>
+                  <h2>{k === "Despesa" ? "Despesas" : k}</h2>
+                  <div className="row comparison desktop">
+                    <b>Categoria</b>
+                    <b>Realizado</b>
+                    <b>{history ? "Referência" : "Meta"}</b>
+                    <b>Diferença</b>
+                  </div>
                   {r.categorias
                     .filter((c) => c.natureza === k)
                     .sort(
@@ -282,11 +324,20 @@ export default function Reports({
                             {c.arquivada ? " (arquivada)" : ""}
                           </b>
                           <Link to={moves(current, c.categoriaId)}>
-                            <small>Realizado</small>
+                            <small>
+                              {history
+                                ? current.inicio.slice(0, 7)
+                                : "Realizado"}
+                            </small>
                             {money(d.atual)}
                           </Link>
                           <div>
-                            <small>{history ? "Referência" : "Meta"}</small>
+                            <small>
+                              {history
+                                ? (r.base?.periodo.inicio.slice(0, 7) ??
+                                  "Referência")
+                                : "Meta"}
+                            </small>
                             {r.base ? (
                               <Link to={moves(r.base.periodo, c.categoriaId)}>
                                 {money(d.base)}
@@ -309,7 +360,7 @@ export default function Reports({
             <>
               <div className="stats">
                 {keys.map((k, i) => {
-                  const Icon = [ArrowUpRight, ArrowDownRight, Wallet][i];
+                  const Icon = [ArrowDown, ArrowUp, PiggyBank][i];
                   return (
                     <Link
                       key={k}
@@ -318,27 +369,51 @@ export default function Reports({
                     >
                       <b>
                         <Icon />
-                        {["Quanto entrou", "Quanto saiu", "Quanto sobrou"][i]}
+                        <span className="full">
+                          {
+                            [
+                              "Quanto entrou (Renda)",
+                              "Quanto saiu (Despesas)",
+                              "Quanto sobrou (Economia)",
+                            ][i]
+                          }
+                        </span>
+                        <span className="short">
+                          {
+                            [
+                              "Entrou (Renda)",
+                              "Saiu (Despesas)",
+                              "Sobrou (Economia)",
+                            ][i]
+                          }
+                        </span>
                       </b>
                       <strong className={["Renda", "Despesa", ""][i]}>
                         {money(r.totais[k].atual)}
                       </strong>
-                      <small>
+                      <small className={i === 2 ? "" : "full"}>
                         {i === 2
                           ? "Taxa de economia: " +
                             pct(r.resumo.total.taxaEconomia)
-                          : i
-                            ? "Comprometimento: " +
-                              pct(r.resumo.total.comprometimento)
-                            : "Média: " + money(r.medias.renda.atual) + "/mês"}
+                          : "Média: " + money(r.medias[k].atual) + "/mês"}
                       </small>
                     </Link>
                   );
                 })}
+                <article className="panel">
+                  <b>
+                    <PieChart />
+                    Comprometimento<span className="full"> da renda</span>
+                  </b>
+                  <strong>{pct(r.resumo.total.comprometimento)}</strong>
+                  <small className="full">Fluxo sem saldo inicial</small>
+                  <small className="short">da renda</small>
+                </article>
               </div>
               <div className="pair charts">
                 <section className="panel waterfall">
-                  <h2>Como chegamos à economia?</h2>
+                  <h2>Cascata do resultado</h2>
+                  <p>Renda menos despesas resulta na economia do período.</p>
                   {keys.map((k) => {
                     const v = r.totais[k].atual;
                     const max = Math.max(
@@ -349,8 +424,23 @@ export default function Reports({
                     return (
                       <div className="step" key={k}>
                         <div className="line">
-                          {labels[k]}
-                          <b>{money(v)}</b>
+                          {k === "economia" ? "Economia líquida" : labels[k]}
+                          <b
+                            className={
+                              k === "renda"
+                                ? "Renda"
+                                : k === "despesas"
+                                  ? "Despesa"
+                                  : ""
+                            }
+                          >
+                            {k === "renda"
+                              ? "+ "
+                              : k === "despesas"
+                                ? "− "
+                                : ""}
+                            {money(v)}
+                          </b>
                         </div>
                         <div className="track">
                           <div
@@ -376,32 +466,55 @@ export default function Reports({
                 </section>
                 <section className="panel">
                   <h2>Evolução mensal</h2>
+                  <p className="full">
+                    Renda e despesas em escala comum, com economia alinhada
+                    abaixo.
+                  </p>
                   <div className="legend">
                     <span className="Renda">● Renda</span>
                     <span className="Despesa">● Despesas</span>◆ Economia
                   </div>
-                  <div className="months">
+                  <div
+                    className="series"
+                    tabIndex={0}
+                    aria-label="Meses do período"
+                  >
                     {r.serieMensal.map((m) => {
+                      const month = new Date(m.periodo.inicio + "T12:00:00")
+                        .toLocaleDateString("pt-BR", {
+                          month: "short",
+                          year: "numeric",
+                        })
+                        .replace(". de ", "/");
                       return (
                         <Link key={m.periodo.inicio} to={moves(m.periodo)}>
-                          <b>
-                            {m.periodo.inicio.slice(5, 7)}/
-                            {m.periodo.inicio.slice(0, 4)}
-                          </b>
+                          <b>{month}</b>
+                          <div className="bars">
+                            {keys.slice(0, 2).map((k) => (
+                              <i
+                                key={k}
+                                className={k}
+                                style={{
+                                  height:
+                                    ((m.total[k] ?? 0) / seriesMax) * 100 + "%",
+                                }}
+                              />
+                            ))}
+                          </div>
                           {keys.map((k) => (
                             <div key={k} className="line">
-                              <i
-                                className={k}
-                                style={
-                                  {
-                                    "--size":
-                                      (Math.abs(m.total[k] ?? 0) / seriesMax) *
-                                        100 +
-                                      "%",
-                                  } as React.CSSProperties
+                              <span>{labels[k]}</span>
+                              <strong
+                                className={
+                                  k === "renda"
+                                    ? "Renda"
+                                    : k === "despesas"
+                                      ? "Despesa"
+                                      : ""
                                 }
-                              />
-                              <span>{money(m.total[k])}</span>
+                              >
+                                {money(m.total[k])}
+                              </strong>
                             </div>
                           ))}
                         </Link>
@@ -410,63 +523,84 @@ export default function Reports({
                   </div>
                 </section>
               </div>
-              <section className="panel">
-                <div className="line">
-                  <h2>Composição por categoria</h2>
-                  <select
-                    aria-label="Composição"
-                    value={kind}
-                    onChange={(e) => choose(e.target.value as Kind)}
-                  >
-                    {kinds.map((k) => (
-                      <option key={k}>{k}</option>
-                    ))}
-                  </select>
-                </div>
-                {r.categorias
-                  .filter((c) => c.natureza === kind && c.total.atual > 0)
-                  .sort((a, b) => b.total.atual - a.total.atual)
-                  .map((c) => {
-                    const share =
-                      c.total.atual /
-                      r.totais[kind === "Renda" ? "renda" : "despesas"].atual;
-                    return (
-                      <Link
-                        key={c.categoriaId}
-                        className="step"
-                        to={moves(current, c.categoriaId)}
-                      >
-                        <div className="line">
-                          {c.nome}
-                          <b>
-                            {money(c.total.atual)} · {pct(share)}
-                          </b>
-                        </div>
-                        <div className="track">
-                          <div
-                            className={kind === "Renda" ? "renda" : "despesas"}
-                            style={{ width: share * 100 + "%" }}
-                          />
-                        </div>
-                      </Link>
-                    );
-                  })}
-                {!r.totais[kind === "Renda" ? "renda" : "despesas"].atual && (
-                  <p>Sem movimentos neste período.</p>
-                )}
-              </section>
-              <section className="panel">
-                <h2>Médias mensais × metas</h2>
-                {keys.map((k) => (
-                  <div className="line" key={k}>
-                    {labels[k]}
-                    <b>
-                      {money(r.medias[k].atual)} / {money(r.medias[k].base)}
-                    </b>
+              <div className="pair breakdown">
+                <section className="panel">
+                  <div className="line">
+                    <h2>
+                      <span className="full">Composição por categoria</span>
+                      <span className="short">
+                        Composição ({kind === "Despesa" ? "Despesas" : "Renda"})
+                      </span>
+                    </h2>
+                    <Link className="short" to={moves(current, "", kind)}>
+                      Ver tudo
+                    </Link>
+                    <div className="tabs">
+                      {kinds.map((k) => (
+                        <button
+                          key={k}
+                          aria-pressed={kind === k}
+                          onClick={() => choose(k)}
+                        >
+                          {k}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                ))}
-              </section>
-              <section className="panel">
+                  {r.categorias
+                    .filter((c) => c.natureza === kind && c.total.atual > 0)
+                    .sort((a, b) => b.total.atual - a.total.atual)
+                    .map((c) => {
+                      const share =
+                        c.total.atual /
+                        r.totais[kind === "Renda" ? "renda" : "despesas"].atual;
+                      return (
+                        <Link
+                          key={c.categoriaId}
+                          className="step"
+                          to={moves(current, c.categoriaId)}
+                        >
+                          <div className="line">
+                            {c.nome}
+                            <b>
+                              {money(c.total.atual)} · {pct(share)}
+                            </b>
+                          </div>
+                          <div className="track">
+                            <div
+                              className={
+                                kind === "Renda" ? "renda" : "despesas"
+                              }
+                              style={{ width: share * 100 + "%" }}
+                            />
+                          </div>
+                        </Link>
+                      );
+                    })}
+                  {!r.totais[kind === "Renda" ? "renda" : "despesas"].atual && (
+                    <p>Sem movimentos neste período.</p>
+                  )}
+                </section>
+                <section className="panel">
+                  <h2>Médias mensais × metas</h2>
+                  {r.planejado?.parcial && (
+                    <p className="note">Orçamento parcial</p>
+                  )}
+                  <div className="line">
+                    <b>Indicador</b>
+                    <b>Média / Meta</b>
+                  </div>
+                  {keys.map((k) => (
+                    <div className="line" key={k}>
+                      {labels[k]}
+                      <b>
+                        {money(r.medias[k].atual)} / {money(r.medias[k].base)}
+                      </b>
+                    </div>
+                  ))}
+                </section>
+              </div>
+              <section className="panel detail">
                 <h2>Como evoluiu esta despesa?</h2>
                 <div className="filters">
                   <input
@@ -500,8 +634,24 @@ export default function Reports({
                     key={m.periodo.inicio}
                     to={moves(m.periodo, selected?.id)}
                   >
-                    <b>{m.periodo.inicio.slice(0, 7)}</b>
-                    <span>{money(m.despesas)}</span>
+                    <b>
+                      {new Date(m.periodo.inicio + "T12:00:00")
+                        .toLocaleDateString("pt-BR", {
+                          month: "short",
+                          year: "numeric",
+                        })
+                        .replace(". de ", "/")}
+                    </b>
+                    <span>
+                      {money(m.despesas)}
+                      <span className="track">
+                        <i
+                          style={{
+                            width: (100 * m.despesas) / seriesMax + "%",
+                          }}
+                        />
+                      </span>
+                    </span>
                     <span>{pct(m.percentualRenda)} da renda</span>
                     <span>Meta: {money(m.metaMensal)}</span>
                   </Link>

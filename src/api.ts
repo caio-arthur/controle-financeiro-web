@@ -152,7 +152,7 @@ export const today = [
 export const params = (values: Record<string, string>) =>
   new URLSearchParams(Object.entries(values).filter(([, v]) => v)).toString();
 export type Editor =
-  | { type: "categoria"; item?: Category }
+  | { type: "categoria"; item?: Category; archive?: boolean }
   | { type: "lancamento"; item?: Entry }
-  | { type: "meta"; item: Goal };
+  | { type: "meta"; item: Goal; clear?: boolean };
 export type Open = (editor: Editor) => void;

@@ -25,6 +25,7 @@ import {
 import { Lists, Edit, GoalsPage } from "./Records";
 import Reports from "./Reports";
 import "./finance.css";
+import { HeaderSlot } from "./headerSlot";
 
 const pages = [
   { path: "/", name: "Resumo", icon: LayoutDashboard },
@@ -44,7 +45,10 @@ function Login({ enter, expired }: { enter: () => void; expired: boolean }) {
           <Wallet />
         </div>
         <h1>Controle Financeiro</h1>
-        <p>Acesso individual · Titular único</p>
+        <p>
+          <span className="full">Acesso individual · Titular único</span>
+          <span className="short">Acesso rápido para registro no celular</span>
+        </p>
         <form
           className="panel"
           onSubmit={async (e) => {
@@ -92,6 +96,9 @@ function Login({ enter, expired }: { enter: () => void; expired: boolean }) {
             </button>
           </div>
           {error && <p role="alert">{error}</p>}
+          <small className="full">
+            Titular único cadastrado. Autenticação por chave de acesso.
+          </small>
           <Button disabled={busy} type="submit">
             {busy ? "Entrando…" : "Entrar"}
           </Button>
@@ -101,6 +108,7 @@ function Login({ enter, expired }: { enter: () => void; expired: boolean }) {
   );
 }
 function Dashboard({ logout }: { logout: () => void }) {
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const cats = useData<Category[]>("categorias");
   const [editor, open] = useState<Editor>();
   return (
@@ -114,11 +122,20 @@ function Dashboard({ logout }: { logout: () => void }) {
             Controle Financeiro<small>Titular único</small>
           </div>
         </div>
-        <nav>
+        <nav aria-label="Navegação principal">
           {pages.map(({ path, name, icon: Icon }) => (
             <NavLink key={path} to={path}>
               <Icon />
-              {name}
+              <span className="full">{name}</span>
+              <span className="short">
+                {name === "Lançamentos"
+                  ? "Lançam."
+                  : name === "Comparações"
+                    ? "Compar."
+                    : name === "Categorias"
+                      ? "Categ."
+                      : name}
+              </span>
             </NavLink>
           ))}
         </nav>
@@ -129,68 +146,84 @@ function Dashboard({ logout }: { logout: () => void }) {
           </button>
         </footer>
       </aside>
-      <main className="workspace">
-        <Routes>
-          {pages.map(({ path, name }) => {
-            const category = path === "/categorias";
-            return (
-              <Route
-                path={path}
-                key={path}
-                element={
-                  <>
-                    <header>
-                      <h1>{name}</h1>
-                      <button
-                        className="mobile"
-                        aria-label="Encerrar sessão"
-                        onClick={logout}
-                      >
-                        <LogOut />
-                      </button>
-                      <Button
-                        className="create"
-                        onClick={() =>
-                          open({ type: category ? "categoria" : "lancamento" })
-                        }
-                      >
-                        <Plus />
-                        {category ? "Criar categoria" : "Novo lançamento"}
-                      </Button>
-                    </header>
-                    {cats.error ? (
-                      <p role="alert">
-                        {cats.error.message}{" "}
-                        <button onClick={() => cats.refetch()}>
-                          Tentar novamente
+      <HeaderSlot.Provider value={slot}>
+        <main className="workspace">
+          <Routes>
+            {pages.map(({ path, name }) => {
+              const category = path === "/categorias";
+              return (
+                <Route
+                  path={path}
+                  key={path}
+                  element={
+                    <>
+                      <header data-page={path.slice(1) || "resumo"}>
+                        <div className="heading">
+                          <h1>{name}</h1>
+                          <div ref={setSlot} className="subtitle" />
+                        </div>
+                        <button
+                          className="mobile"
+                          aria-label="Encerrar sessão"
+                          onClick={logout}
+                        >
+                          <LogOut />
                         </button>
-                      </p>
-                    ) : !cats.data ? (
-                      <p>Carregando…</p>
-                    ) : category || path === "/lancamentos" ? (
-                      <Lists
-                        key={path}
-                        categories={cats.data}
-                        category={category}
-                        open={open}
-                      />
-                    ) : path === "/metas" ? (
-                      <GoalsPage open={open} />
-                    ) : (
-                      <Reports
-                        key={path}
-                        compare={path === "/comparacoes"}
-                        categories={cats.data}
-                      />
-                    )}
-                  </>
-                }
-              />
-            );
-          })}
-          <Route path="*" element={<Navigate replace to="/" />} />
-        </Routes>
-      </main>
+                        <Button
+                          className="create"
+                          onClick={() =>
+                            open({
+                              type: category ? "categoria" : "lancamento",
+                            })
+                          }
+                        >
+                          <Plus />
+                          <span className="full">
+                            {category ? "Criar categoria" : "Novo lançamento"}
+                          </span>
+                          <span className="short">
+                            {category
+                              ? "Criar"
+                              : path === "/lancamentos"
+                                ? "Novo"
+                                : "Novo lançamento"}
+                          </span>
+                        </Button>
+                      </header>
+                      {cats.error ? (
+                        <p role="alert">
+                          {cats.error.message}{" "}
+                          <button onClick={() => cats.refetch()}>
+                            Tentar novamente
+                          </button>
+                        </p>
+                      ) : !cats.data ? (
+                        <p>Carregando…</p>
+                      ) : category || path === "/lancamentos" ? (
+                        <Lists
+                          key={path}
+                          categories={cats.data}
+                          category={category}
+                          open={open}
+                        />
+                      ) : path === "/metas" ? (
+                        <GoalsPage open={open} />
+                      ) : (
+                        <Reports
+                          key={path}
+                          compare={path === "/comparacoes"}
+                          categories={cats.data}
+                        />
+                      )}
+                    </>
+                  }
+                />
+              );
+            })}
+            <Route path="*" element={<Navigate replace to="/" />} />
+          </Routes>
+        </main>
+      </HeaderSlot.Provider>
       {editor && (
         <Edit
           editor={editor}

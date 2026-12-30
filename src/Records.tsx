@@ -1,3 +1,5 @@
+import { Subtitle } from "./Heading";
+import { SlidersHorizontal, Search, Info, AlertTriangle } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import { useSearchParams, useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
@@ -17,6 +19,7 @@ import {
   type Entry,
   type Editor,
   type Goals,
+  type Goal,
   type Kind,
   type Open,
 } from "./api";
@@ -31,6 +34,7 @@ export function Lists({
   open: Open;
 }) {
   const [q, set] = useSearchParams();
+  const [expanded, expand] = useState(false);
   const navigate = useNavigate();
   const val = (key: string) => q.get(key) || "";
   const page = Math.max(1, Number(val("pagina")) || 1);
@@ -57,15 +61,26 @@ export function Lists({
   );
   return (
     <>
-      <p>
+      <Subtitle>
         {category
           ? "Organize rendas e despesas sem perder histórico ao arquivar"
           : (data.data?.total ?? "…") + " movimentos registrados"}
-      </p>
+      </Subtitle>
       {val("voltar") && (
         <button onClick={() => navigate(-1)}>← Voltar ao relatório</button>
       )}
-      <section className="panel filters">
+      <section
+        className={"panel filters toolbar " + (expanded ? "expanded" : "")}
+      >
+        {" "}
+        <button
+          className="filterToggle"
+          aria-label="Mais filtros"
+          aria-expanded={expanded}
+          onClick={() => expand(!expanded)}
+        >
+          <SlidersHorizontal />
+        </button>
         {!category &&
           ["inicio", "fim"].map((k) => (
             <label key={k}>
@@ -78,7 +93,7 @@ export function Lists({
               />
             </label>
           ))}
-        <label>
+        <label className="kindFilter">
           Natureza
           <select
             value={val("natureza")}
@@ -119,8 +134,9 @@ export function Lists({
             </select>
           </label>
         )}
-        <label>
-          Busca
+        <label className="lookup">
+          <span>{category ? "Buscar categoria" : "Busca"}</span>
+          <Search />
           <input
             type="search"
             placeholder={category ? "Buscar categoria" : "Buscar lançamento"}
@@ -136,51 +152,91 @@ export function Lists({
           <button onClick={() => data.refetch()}>Tentar novamente</button>
         </p>
       )}
-      <section className="panel">
+      <section
+        className={
+          category ? "panel records categories" : "panel records entries"
+        }
+      >
         {category ? (
           <>
+            <div className="row desktop">
+              <b>Nome</b>
+              <b>Natureza</b>
+              <b>Descrição</b>
+              <b>Situação</b>
+              <b>Ações</b>
+            </div>
             {visible.map((c) => (
-              <button
-                className="row"
-                key={c.id}
-                onClick={() => open({ type: "categoria", item: c })}
-              >
+              <div className="row" key={c.id}>
                 <b>
                   {c.nome}
-                  <small>{c.descricao}</small>
+                  <small className="short">
+                    {c.natureza} · {c.arquivada ? "Arquivada" : "Ativa"}
+                  </small>
                 </b>
-                <span>{c.natureza}</span>
-                <span>{c.arquivada ? "Arquivada" : "Ativa"}</span>
-                <ChevronRight />
-              </button>
+                <span className={"badge " + c.natureza}>{c.natureza}</span>
+                <span>{c.descricao || "—"}</span>
+                <span className={c.arquivada ? "badge" : "badge Renda"}>
+                  {c.arquivada ? "Arquivada" : "Ativa"}
+                </span>
+                <div className="actions">
+                  <button
+                    aria-label={"Editar " + c.nome}
+                    onClick={() => open({ type: "categoria", item: c })}
+                  >
+                    Editar
+                  </button>
+                  {!c.arquivada && (
+                    <button
+                      className="full"
+                      aria-label={"Arquivar " + c.nome}
+                      onClick={() =>
+                        open({ type: "categoria", item: c, archive: true })
+                      }
+                    >
+                      Arquivar
+                    </button>
+                  )}
+                </div>
+              </div>
             ))}
             {!visible.length && <p>Nenhuma categoria encontrada.</p>}
           </>
         ) : (
           <>
             <div className="row desktop">
-              <b>Categoria</b>
               <b>Data</b>
+              <b>Categoria</b>
+              <b>Contraparte</b>
+              <b>Natureza</b>
               <b>Origem</b>
               <b>Valor</b>
-              <span />
+              <b>Ações</b>
             </div>
             {data.data?.itens.map((i) => (
               <button
-                key={i.id}
                 className="row"
+                key={i.id}
                 onClick={() => open({ type: "lancamento", item: i })}
               >
+                <span>{date(i.data)}</span>
                 <b>
                   {categories.find((c) => c.id === i.categoriaId)?.nome}
-                  <small>
-                    {i.natureza} · {i.contraparte}
+                  <small className="short">
+                    {[date(i.data), i.contraparte, i.origem]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </small>
                 </b>
-                <span>{date(i.data)}</span>
+                <span>{i.contraparte || "—"}</span>
+                <span className={"badge " + i.natureza}>{i.natureza}</span>
                 <span>{i.origem}</span>
-                <strong className={i.natureza}>{money(i.valorCentavos)}</strong>
-                <ChevronRight />
+                <strong className={i.natureza}>
+                  {i.natureza === "Renda" ? "+ " : "− "}
+                  {money(i.valorCentavos)}
+                </strong>
+                <span className="edit">Editar</span>
+                <ChevronRight className="short" />
               </button>
             ))}
             {data.isLoading
@@ -195,7 +251,9 @@ export function Lists({
               >
                 Anterior
               </button>
-              Página {page}
+              Página {page} de{" "}
+              {Math.max(1, Math.ceil((data.data?.total ?? 0) / 50))} ·{" "}
+              {data.data?.total ?? 0} lançamentos
               <button
                 disabled={page * 50 >= (data.data?.total ?? 0)}
                 onClick={() => filter("pagina", String(page + 1))}
@@ -223,73 +281,167 @@ export function GoalsPage({ open }: { open: Open }) {
     );
   return (
     <>
-      <p>Base histórica: {span(data.periodo)}</p>
-      <p className="note">
-        A meta mensal também vale para consultas passadas. R$ 0,00 é diferente
-        de “Sem meta”.
+      <Subtitle>
+        <span className="full">Base histórica: {span(data.periodo)}</span>
+        <span className="short">Mensal e projeção anual</span>
+      </Subtitle>
+      <p className="note full">
+        <Info />A meta mensal também vale para consultas passadas. R$ 0,00 é
+        diferente de “Sem meta”.
       </p>
       {data.mensal.parcial && (
         <p className="note">
+          <AlertTriangle />
           Orçamento parcial · somente metas cadastradas entram no planejamento.
         </p>
       )}
-      <div className="pair">
+      <div className="pair budgets">
         {[data.mensal, data.anual].map((v, i) => (
           <section className="panel" key={i}>
-            <h2>Orçamento {i ? "anual" : "mensal"}</h2>
-            <div className="line">
-              Renda <strong>{money(v.renda)}</strong>
-            </div>
-            <div className="line">
-              Despesas <strong>{money(v.despesas)}</strong>
-            </div>
-            <div className="line">
-              Economia{" "}
-              <strong>
-                {money(v.economia)} · {pct(v.taxaEconomia)}
-              </strong>
+            <h2>
+              {i ? "Projeção anual (12 meses)" : "Orçamento mensal planejado"}
+            </h2>
+            <div className="figures">
+              {["Renda", "Despesas", "Economia", "Taxa"].map((label, j) => (
+                <div key={label}>
+                  {label}
+                  {j === 2 && (
+                    <span className="short"> ({pct(v.taxaEconomia)})</span>
+                  )}
+                  <strong>
+                    {
+                      [
+                        money(v.renda),
+                        money(v.despesas),
+                        money(v.economia),
+                        pct(v.taxaEconomia),
+                      ][j]
+                    }
+                  </strong>
+                </div>
+              ))}
+              {i === 0 && (
+                <div className="short annualSaving">
+                  Economia anual<strong>{money(data.anual.economia)}</strong>
+                </div>
+              )}
             </div>
           </section>
         ))}
       </div>
       {kinds.map((k) => (
         <section className="panel" key={k}>
-          <h2>{k}</h2>
+          <h2>{k === "Despesa" ? "Despesas" : k}</h2>
+          <div className="row goals desktop">
+            <b>Categoria</b>
+            <b>Total histórico</b>
+            <b>Média mensal</b>
+            <b>Meta mensal (R$)</b>
+            <b>Projeção anual</b>
+            <b>Ações</b>
+          </div>
           {data.categorias
             .filter((c) => c.natureza === k)
             .map((c) => (
-              <button
-                className="row goals"
-                key={c.categoriaId}
-                onClick={() => open({ type: "meta", item: c })}
-              >
-                <b>
-                  {c.nome}
-                  {c.arquivada ? " (arquivada)" : ""}
-                </b>
-                <span>
-                  <small>Total histórico</small>
-                  {money(c.totalCentavos)}
-                </span>
-                <span>
-                  <small>Média mensal</small>
-                  {money(c.mediaMensalCentavos)}
-                </span>
-                <strong>
-                  <small>Meta mensal</small>
-                  {c.mensalCentavos == null
-                    ? "Sem meta"
-                    : money(c.mensalCentavos)}
-                </strong>
-                <span>
-                  <small>Projeção anual</small>
-                  {money(c.anualCentavos)}
-                </span>
-              </button>
+              <GoalRow
+                key={c.categoriaId + ":" + c.versao}
+                item={c}
+                open={open}
+              />
             ))}
         </section>
       ))}
     </>
+  );
+}
+
+function GoalRow({ item, open }: { item: Goal; open: Open }) {
+  const original =
+    item.mensalCentavos == null
+      ? ""
+      : (item.mensalCentavos / 100).toFixed(2).replace(".", ",");
+  const [draft, setDraft] = useState(original);
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+  const amount = cents(draft);
+  const changed = draft !== original;
+  async function submit() {
+    if (pending || !changed) return;
+    if (!Number.isSafeInteger(amount)) {
+      setError("Use um valor em reais com até duas casas decimais.");
+      return;
+    }
+    setPending(true);
+    try {
+      await request("metas/" + item.categoriaId, "PUT", {
+        versao: item.versao,
+        mensalCentavos: amount,
+      });
+      setDraft((amount / 100).toFixed(2).replace(".", ","));
+      await cache.invalidateQueries();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <form
+      className="row goals"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <b>
+        {item.nome}
+        {item.arquivada ? " (arquivada)" : ""}
+      </b>
+      <span>{money(item.totalCentavos)}</span>
+      <span>
+        <small>Média histórica:</small>
+        {money(item.mediaMensalCentavos)}
+      </span>
+      <label>
+        <small>Meta mensal (R$)</small>
+        <input
+          aria-label={"Meta mensal de " + item.nome}
+          disabled={pending}
+          inputMode="decimal"
+          value={draft}
+          placeholder="Sem meta"
+          onChange={(e) => {
+            setDraft(e.target.value);
+            setError("");
+          }}
+        />
+      </label>
+      <span>
+        <small>Anual:</small>
+        {money(
+          changed
+            ? Number.isFinite(amount)
+              ? amount * 12
+              : null
+            : item.anualCentavos,
+        )}
+      </span>
+      {changed ? (
+        <button type="submit" disabled={pending}>
+          {pending ? "Salvando…" : "Salvar"}
+        </button>
+      ) : (
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => open({ type: "meta", item, clear: true })}
+          hidden={item.mensalCentavos == null}
+        >
+          Limpar meta
+        </button>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </form>
   );
 }
 
@@ -319,7 +471,17 @@ export function Edit({
       .toFixed(2)
       .replace(".", ","),
   );
-  const [confirm, ask] = useState("");
+  const [confirm, ask] = useState(
+    editor.type === "categoria" && editor.archive
+      ? "Arquivar " +
+          editor.item?.nome +
+          " definitivamente? O histórico e as metas serão mantidos."
+      : editor.type === "meta" && editor.clear
+        ? "Limpar a meta de " +
+          editor.item.nome +
+          " inclusive nas consultas passadas?"
+        : "",
+  );
   const [error, fail] = useState("");
   const [busy, wait] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -427,7 +589,9 @@ export function Edit({
                 ? "Editar " + editor.type
                 : editor.type === "categoria"
                   ? "Criar categoria"
-                  : "Novo lançamento"}
+                  : editor.type === "lancamento"
+                    ? "Registrar " + kind.toLowerCase()
+                    : "Novo lançamento"}
           </h2>
           <button
             type="button"
@@ -438,20 +602,21 @@ export function Edit({
             <X />
           </button>
         </div>
-        <fieldset disabled={busy} hidden={!!confirm}>
+        <fieldset className={editor.type} disabled={busy} hidden={!!confirm}>
           {!goal && (
-            <label>
-              Natureza
-              <select
-                value={kind}
-                disabled={!!editor.item}
-                onChange={(e) => change(e.target.value as Kind)}
-              >
-                {kinds.map((k) => (
-                  <option key={k}>{k}</option>
-                ))}
-              </select>
-            </label>
+            <div className="nature" role="group" aria-label="Natureza">
+              {kinds.map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  disabled={!!editor.item}
+                  aria-pressed={kind === k}
+                  onClick={() => change(k)}
+                >
+                  {k}
+                </button>
+              ))}
+            </div>
           )}
           {editor.type === "categoria" ? (
             <>
@@ -579,7 +744,15 @@ export function Edit({
             )
           )}
           <Button type="submit" formNoValidate={!!confirm} disabled={busy}>
-            {busy ? "Salvando…" : confirm ? "Confirmar" : "Salvar"}
+            {busy
+              ? "Salvando…"
+              : confirm
+                ? "Confirmar"
+                : editor.type === "categoria"
+                  ? "Salvar categoria"
+                  : editor.type === "lancamento"
+                    ? "Salvar lançamento"
+                    : "Salvar meta"}
           </Button>
         </div>
       </form>
