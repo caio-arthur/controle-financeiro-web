@@ -109,7 +109,7 @@ function Login({ enter, expired }: { enter: () => void; expired: boolean }) {
 }
 function Dashboard({ logout }: { logout: () => void }) {
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
-  const cats = useData<Category[]>("categorias");
+  const cats = useData<Category[]>("categorias?incluirArquivadas=true");
   const [editor, open] = useState<Editor>();
   return (
     <>

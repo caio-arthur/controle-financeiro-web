@@ -37,6 +37,7 @@ export function Lists({
   const [expanded, expand] = useState(false);
   const navigate = useNavigate();
   const val = (key: string) => q.get(key) || "";
+  const situacao = val("situacao") || "Ativas";
   const page = Math.max(1, Number(val("pagina")) || 1);
   const data = useData<{ total: number; itens: Entry[] }>(
     "lancamentos?" + q,
@@ -56,8 +57,8 @@ export function Lists({
   const visible = filtered.filter(
     (c) =>
       c.nome.toLowerCase().includes(val("busca").toLowerCase()) &&
-      (!val("situacao") ||
-        val("situacao") === (c.arquivada ? "Arquivadas" : "Ativas")),
+      (situacao === "Todas" ||
+        situacao === (c.arquivada ? "Arquivadas" : "Ativas")),
   );
   return (
     <>
@@ -109,10 +110,10 @@ export function Lists({
           <label>
             Situação
             <select
-              value={val("situacao")}
+              value={situacao}
               onChange={(e) => filter("situacao", e.target.value)}
             >
-              <option value="">Todas</option>
+              <option>Todas</option>
               <option>Ativas</option>
               <option>Arquivadas</option>
             </select>
