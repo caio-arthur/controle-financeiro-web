@@ -1759,13 +1759,3 @@ button[data-slot="button"] {
     display: inline;
   }
 }
-
-.channel {
-  padding: 16px;
-  border: 1px solid #dce2e8;
-  border-radius: 12px;
-  overflow-wrap: anywhere;
-}
-.channel summary, .channel button { cursor: pointer; font-weight: 600; }
-.channel button { margin: 16px 0; color: #166d56; }
-.channel article { padding: 12px 0; border-top: 1px solid #dce2e8; }
