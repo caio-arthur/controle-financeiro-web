@@ -24,6 +24,29 @@ import {
 } from "./api";
 import { Lists, Edit, GoalsPage } from "./Records";
 import Reports from "./Reports";
+
+function Channel() {
+  const history = useData<{
+    codigo: string;
+    texto: string;
+    estado: string;
+    retorno?: { texto: string; estado: string };
+  }[]>("whatsapp");
+  return (
+    <>
+      <button onClick={() => history.refetch()}>Atualizar</button>
+      {history.error && <p>{history.error.message}</p>}
+      {history.data?.length === 0 && <p>Sem mensagens.</p>}
+      {history.data?.map((m) => (
+        <article key={m.codigo}>
+          <strong>{m.estado} · #{m.codigo}</strong>
+          <p>{m.texto}</p>
+          {m.retorno && <p>{m.retorno.estado} · {m.retorno.texto}</p>}
+        </article>
+      ))}
+    </>
+  );
+}
 import "./finance.css";
 import { HeaderSlot } from "./headerSlot";
 
@@ -222,6 +245,10 @@ function Dashboard({ logout }: { logout: () => void }) {
             })}
             <Route path="*" element={<Navigate replace to="/" />} />
           </Routes>
+          <details className="channel">
+            <summary>WhatsApp · mensagens e entregas</summary>
+            <Channel />
+          </details>
         </main>
       </HeaderSlot.Provider>
       {editor && (
